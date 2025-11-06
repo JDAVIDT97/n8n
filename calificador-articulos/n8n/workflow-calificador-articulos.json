@@ -1,0 +1,193 @@
+{
+  "name": "Calificador de Artículos Académicos",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "calificar-articulo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-recibir-articulo",
+      "name": "Webhook - Recibir Artículo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "calificar-articulo"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== EXTRAER DATOS DEL REQUEST =====\nlet inputData = null;\n\nif (typeof items !== 'undefined' && items && items.length > 0 && items[0].json && items[0].json.body) {\n  inputData = items[0].json.body;\n} else if (typeof items !== 'undefined' && items && items.length > 0 && items[0].json) {\n  inputData = items[0].json;\n}\n\nif (!inputData || typeof inputData !== 'object') {\n  throw new Error('No se recibieron datos válidos');\n}\n\n// ===== VALIDAR DATOS =====\nconst textoArticulo = inputData.texto_articulo || inputData.texto || '';\n\nif (!textoArticulo || textoArticulo.trim().length < 100) {\n  throw new Error('El texto del artículo es muy corto (mínimo 100 caracteres)');\n}\n\n// ===== PREPARAR PROMPT PARA IA =====\nconst rubrica = `\nRÚBRICA PARA CALIFICAR INTRODUCCIÓN DE ARTÍCULO DE INVESTIGACIÓN (0-20 puntos)\n\nCRITERIO 1: Contexto y relevancia (0-4 pts)\n- EXCELENTE (3.6-4.0): Establece perfectamente el contexto general y la importancia del tema. Demuestra claramente por qué la investigación es relevante y necesaria.\n- BUENO (3.0-3.5): Establece adecuadamente el contexto y la relevancia, pero podría mejorar en claridad o impacto.\n- REGULAR (2.2-2.9): Contexto poco desarrollado o relevancia no suficientemente justificada.\n- DEFICIENTE (0-2.1): No establece contexto claro o no demuestra la relevancia de la investigación.\n\nCRITERIO 2: Revisión de literatura (0-4 pts)\n- EXCELENTE (3.6-4.0): Revisión exhaustiva y crítica de literatura clave. Síntesis excelente que conduce lógicamente al problema.\n- BUENO (3.0-3.5): Buena revisión, pero falta profundidad crítica o alguna referencia importante.\n- REGULAR (2.2-2.9): Revisión limitada, superficial o desorganizada. Falta conexión clara con el problema.\n- DEFICIENTE (0-2.1): Revisión ausente, muy pobre o con referencias irrelevantes.\n\nCRITERIO 3: Identificación del problema/hueco (0-4 pts)\n- EXCELENTE (3.6-4.0): Identifica claramente el vacío en el conocimiento. Problema formulado con precisión y basado en la literatura revisada.\n- BUENO (3.0-3.5): Identifica el problema, pero podría ser más específico o mejor fundamentado.\n- REGULAR (2.2-2.9): Problema poco definido o no claramente derivado de la literatura.\n- DEFICIENTE (0-2.1): No identifica problema específico o la identificación es confusa.\n\nCRITERIO 4: Objetivos/preguntas (0-4 pts)\n- EXCELENTE (3.6-4.0): Objetivos claros, específicos, medibles y alineados con el problema. Perfectamente formulados.\n- BUENO (3.0-3.5): Objetivos claros pero podrían ser más específicos o mejor redactados.\n- REGULAR (2.2-2.9): Objetivos vagos, demasiado amplios o poco alineados con el problema.\n- DEFICIENTE (0-2.1): Objetivos confusos, ausentes o no evaluables.\n\nCRITERIO 5: Justificación y contribución (0-2 pts)\n- EXCELENTE (1.8-2.0): Justificación sólida de contribuciones teóricas/prácticas. Impacto potencial claramente explicado.\n- BUENO (1.5-1.7): Justificación adecuada pero podría desarrollar más el impacto esperado.\n- REGULAR (1.1-1.4): Justificación débil o contribuciones poco claras.\n- DEFICIENTE (0-1.0): No justifica la investigación o contribuciones no identificadas.\n\nCRITERIO 6: Estructura y fluidez (0-2 pts)\n- EXCELENTE (1.8-2.0): Estructura lógica en \"embudo\". Transiciones excelentes. Lenguaje claro y académico.\n- BUENO (1.5-1.7): Estructura generalmente buena, pero algunas transiciones podrían mejorar.\n- REGULAR (1.1-1.4): Estructura desorganizada o flujo lógico deficiente.\n- DEFICIENTE (0-1.0): Estructura confusa que dificulta la comprensión.\n`;\n\nconst prompt = `Eres un evaluador académico experto. Debes calificar la siguiente introducción de un artículo de investigación usando la rúbrica proporcionada.\n\n${rubrica}\n\nINSTRUCCIONES:\n1. Lee cuidadosamente el texto\n2. Evalúa cada uno de los 6 criterios\n3. Asigna una puntuación numérica precisa (con decimales) para cada criterio\n4. Proporciona retroalimentación específica y constructiva para cada criterio\n5. Suma las puntuaciones para obtener la nota final (0-20)\n\nRESPONDE ÚNICAMENTE CON UN JSON EN ESTE FORMATO EXACTO:\n{\n  \"criterios\": [\n    {\n      \"numero\": 1,\n      \"nombre\": \"Contexto y relevancia\",\n      \"puntos_max\": 4,\n      \"puntos_obtenidos\": 3.5,\n      \"nivel\": \"BUENO\",\n      \"feedback\": \"El contexto se establece adecuadamente pero...\"\n    },\n    ... (repetir para los 6 criterios)\n  ],\n  \"nota_final\": 17.5,\n  \"porcentaje\": 87.5,\n  \"nivel_general\": \"BUENO\",\n  \"comentario_general\": \"La introducción muestra...\",\n  \"fortalezas\": [\"Punto fuerte 1\", \"Punto fuerte 2\"],\n  \"areas_mejora\": [\"Área de mejora 1\", \"Área de mejora 2\"]\n}\n\nTEXTO A EVALUAR:\n${textoArticulo}\n`;\n\n// ===== RETORNAR DATOS PARA IA =====\nreturn [{\n  json: {\n    prompt: prompt,\n    texto_original: textoArticulo,\n    longitud_texto: textoArticulo.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "id": "preparar-prompt",
+      "name": "Preparar Prompt"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "id": "analizar-con-ia",
+      "name": "Analizar con IA",
+      "credentials": {
+        "openAiApi": {
+          "id": "TU_CREDENTIAL_ID",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== PROCESAR RESPUESTA DE IA =====\nlet respuestaIA = '';\n\nif (items && items.length > 0 && items[0].json) {\n  // Intentar obtener la respuesta de diferentes posibles ubicaciones\n  respuestaIA = items[0].json.response || items[0].json.text || items[0].json.content || JSON.stringify(items[0].json);\n}\n\nif (!respuestaIA) {\n  throw new Error('No se recibió respuesta de la IA');\n}\n\n// ===== LIMPIAR Y PARSEAR JSON =====\nlet resultado = null;\n\ntry {\n  // Intentar extraer JSON de la respuesta (puede venir con texto adicional)\n  const jsonMatch = respuestaIA.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    resultado = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('No se encontró JSON válido en la respuesta');\n  }\n} catch (error) {\n  throw new Error(`Error al parsear respuesta de IA: ${error.message}\\nRespuesta: ${respuestaIA.substring(0, 500)}`);\n}\n\n// ===== VALIDAR ESTRUCTURA =====\nif (!resultado.criterios || !Array.isArray(resultado.criterios)) {\n  throw new Error('La respuesta no contiene el array de criterios esperado');\n}\n\nif (resultado.criterios.length !== 6) {\n  throw new Error(`Se esperaban 6 criterios, se recibieron ${resultado.criterios.length}`);\n}\n\n// ===== CALCULAR ESTADÍSTICAS ADICIONALES =====\nconst totalPuntos = resultado.criterios.reduce((sum, c) => sum + c.puntos_obtenidos, 0);\nconst promedioPorcentaje = (totalPuntos / 20) * 100;\n\n// Determinar nivel general\nlet nivelGeneral = 'DEFICIENTE';\nif (totalPuntos >= 18) nivelGeneral = 'EXCELENTE';\nelse if (totalPuntos >= 15) nivelGeneral = 'BUENO';\nelse if (totalPuntos >= 11) nivelGeneral = 'REGULAR';\n\n// ===== PREPARAR RESPUESTA FINAL =====\nconst respuestaFinal = {\n  success: true,\n  evaluacion: {\n    criterios: resultado.criterios,\n    nota_final: parseFloat(totalPuntos.toFixed(2)),\n    nota_maxima: 20,\n    porcentaje: parseFloat(promedioPorcentaje.toFixed(2)),\n    nivel_general: nivelGeneral,\n    comentario_general: resultado.comentario_general || 'Evaluación completada',\n    fortalezas: resultado.fortalezas || [],\n    areas_mejora: resultado.areas_mejora || []\n  },\n  estadisticas: {\n    criterios_excelentes: resultado.criterios.filter(c => c.nivel === 'EXCELENTE').length,\n    criterios_buenos: resultado.criterios.filter(c => c.nivel === 'BUENO').length,\n    criterios_regulares: resultado.criterios.filter(c => c.nivel === 'REGULAR').length,\n    criterios_deficientes: resultado.criterios.filter(c => c.nivel === 'DEFICIENTE').length,\n    promedio_por_criterio: parseFloat((totalPuntos / 6).toFixed(2))\n  },\n  metadata: {\n    fecha_evaluacion: new Date().toISOString(),\n    version_rubrica: '1.0'\n  }\n};\n\nreturn [{ json: respuestaFinal }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "id": "procesar-resultado",
+      "name": "Procesar Resultado"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json, null, 2) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "responder-webhook",
+      "name": "Responder al Cliente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== MANEJO DE ERRORES =====\nconst error = items[0].json.error || 'Error desconocido en el procesamiento';\nconst errorDetails = items[0].json;\n\nconst errorResponse = {\n  success: false,\n  error: {\n    mensaje: typeof error === 'string' ? error : error.message || 'Error en la evaluación',\n    detalles: errorDetails,\n    timestamp: new Date().toISOString()\n  },\n  sugerencias: [\n    'Verifica que el texto tenga al menos 100 caracteres',\n    'Asegúrate de que el texto sea una introducción académica',\n    'Revisa la conexión con el servicio de IA'\n  ]\n};\n\nreturn [{ json: errorResponse }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 480],
+      "id": "manejar-error",
+      "name": "Manejar Error"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json, null, 2) }}",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "responder-error",
+      "name": "Responder Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 480]
+    }
+  ],
+  "connections": {
+    "Webhook - Recibir Artículo": {
+      "main": [
+        [
+          {
+            "node": "Preparar Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Prompt": {
+      "main": [
+        [
+          {
+            "node": "Analizar con IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analizar con IA": {
+      "main": [
+        [
+          {
+            "node": "Procesar Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Resultado": {
+      "main": [
+        [
+          {
+            "node": "Responder al Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manejar Error": {
+      "main": [
+        [
+          {
+            "node": "Responder Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-06T00:00:00.000Z",
+  "versionId": "1"
+}
